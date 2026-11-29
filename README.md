@@ -146,6 +146,7 @@ Buka `/superadmin` (login dengan akun super-admin):
 | Ringkasan | Statistik platform: jumlah masjid, masa aktif, infaq menunggu verifikasi |
 | Masjid Terdaftar | Cari masjid, perpanjang masa aktif manual, aktif/nonaktifkan masjid |
 | Infaq Aplikasi | Verifikasi / tolak konfirmasi infaq dari pengurus |
+| Pembayaran Mayar | Sambungkan / uji / putuskan koneksi Mayar untuk **tiap masjid** tanpa perlu login pengurus |
 | Pengaturan Platform | Nominal infaq bulanan, masa uji coba, rekening infaq, kontak |
 
 ---
@@ -223,7 +224,9 @@ Halaman campaign bisa menampilkan tombol **Donasi Online** agar jamaah membayar 
 **Aktifkan (per masjid):**
 
 1. Buat akun Mayar, lalu buat **API Key** dengan akses **Read & Write** di <https://web.mayar.id/api-keys>.
-2. Masuk panel → **Pengaturan → Pembayaran Online (Mayar)**.
+2. Hubungkan lewat salah satu jalur (hasilnya sama, tersimpan per masjid):
+   - **Pengurus:** panel masjid → **Pengaturan → Pembayaran Online (Mayar)**.
+   - **Super-admin:** `/superadmin/mayar` → pilih masjid → isi API Key. Cocok untuk menyambungkan banyak masjid dari satu tempat tanpa login tiap pengurus.
 3. Tempel API Key, centang *Aktifkan tombol donasi online*, lalu klik **Simpan & Hubungkan**. API Key diverifikasi ke Mayar sebelum disimpan (tidak pernah ditampilkan utuh lagi).
 4. Salin **URL Webhook** yang muncul. Buka dashboard Mayar → **Integrasi → Webhook**, tempel URL tersebut, simpan, lalu klik **Test URL** sampai statusnya `SUCCESS`.
 
