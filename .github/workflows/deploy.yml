@@ -3,10 +3,10 @@ name: Deploy ke VPS
 # Setiap push ke main langsung deploy; cron VPS tiap menit tetap jadi cadangan.
 # Deploy manual: Actions -> "Deploy ke VPS" -> Run workflow.
 # Koneksi SSH dibatasi di server (authorized_keys: restrict + forced command),
-# jadi koneksi apa pun hanya menjalankan ~/masjid-deploy.sh --manual:
-# fetch origin/main, build ke .next-staging, tukar folder, restart,
-# health check, dan rollback otomatis bila gagal.
-# Perubahan src/lib/schema.ts sengaja dilewati (butuh db:push manual).
+# jadi koneksi apa pun hanya menjalankan ~/masjid-deploy.sh --migrate:
+# fetch origin/main -> (bila src/lib/schema.ts berubah: backup DB + db:push --force)
+# -> build ke .next-staging -> tukar folder -> restart -> health check.
+# Gagal backup/db:push = kode lama tetap jalan; gagal health = rollback otomatis.
 
 on:
   push:
@@ -35,4 +35,4 @@ jobs:
           chmod 600 ~/.ssh/masjid_deploy
           ssh -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes \
               -o ConnectTimeout=20 -i ~/.ssh/masjid_deploy \
-              "$VPS_USER@$VPS_HOST" "bash ~/masjid-deploy.sh --manual"
+              "$VPS_USER@$VPS_HOST" "bash ~/masjid-deploy.sh --migrate"

@@ -201,23 +201,23 @@ Buka `http://IP-VPS:3200`.
 
 - **Cukup push ke `main`** — VPS otomatis `git pull` + build + restart dalam ±1–2 menit. Riwayat deploy ada di `~/masjid-deploy.log` (server).
 - Build memakai folder staging (`.next-staging`) — versi lama tetap tayang selama proses build, jadi situs tidak down saat deploy.
-- Deploy manual dari server: `bash ~/masjid-deploy.sh --manual`.
-- Perubahan `src/lib/schema.ts` **tidak** diauto-deploy (agar perubahan database tidak terjadi tanpa keputusan sadar): jalankan `npm run db:push` di server, lalu deploy manual.
+- Deploy manual dari server: `bash ~/masjid-deploy.sh --migrate` (migrasi skema diizinkan) atau `--manual` (menolak perubahan skema).
+- Perubahan `src/lib/schema.ts` ikut deploy lewat jalur otomatis: DB dibackup ke `data/backups/` lalu `db:push --force` sebelum build. Cron `--auto` tetap konservatif (melewati perubahan skema).
 - Bila build gagal, build lama dipulihkan dan service tidak direstart.
 - Folder `data/` dan `.env` tidak pernah tersentuh git — aman dari deploy.
 
 > **Jangan hapus folder `data/` di VPS** — itu isi database dan bukti upload. Backup = salin folder `data/`.
-> Setelah update kode, jalankan `npm run db:push` bila ada perubahan skema.
+> Perubahan skema diterapkan otomatis oleh deploy (backup DB dulu di `data/backups/`).
 
 ### Deploy otomatis dari GitHub (ringkas)
 
-Workflow `.github/workflows/deploy.yml` hanya membuka SSH ke VPS lalu menjalankan `~/masjid-deploy.sh --manual` (koneksi SSH dibatasi *forced command* di server). Skrip di server itulah yang menarik `origin/main`, build ke `.next-staging`, menukar folder, restart, dan rollback bila gagal.
+Workflow `.github/workflows/deploy.yml` hanya membuka SSH ke VPS lalu menjalankan `~/masjid-deploy.sh --migrate` (koneksi SSH dibatasi *forced command* di server). Skrip di server itulah yang menarik `origin/main`, mem-backup DB + `db:push --force` bila `src/lib/schema.ts` berubah, build ke `.next-staging`, menukar folder, restart, dan rollback bila gagal.
 
 Artinya:
 
 - Push ke `main` (atau tombol **Actions → Deploy ke VPS → Run workflow**) = deploy. Tidak ada perintah build manual.
-- **Perubahan skema database tetap perlu satu langkah sadar** di server: `cd /opt/masjid-amanah && npm run db:push`, baru deploy. Ini sengaja, agar database tidak berubah tanpa keputusan.
-- Alternatif manual lengkap (jarang dipakai): `bash deploy/update.sh main` — script ini sudah mem-backup database sebelum `db:push`.
+- Perubahan skema database ikut ter-deploy otomatis; backup DB dibuat dulu dan dicatat di `~/masjid-deploy.log`.
+- Deploy penuh manual dari server bila perlu: `bash ~/masjid-deploy.sh --migrate`.
 
 **Penting saat sudah online:**
 
