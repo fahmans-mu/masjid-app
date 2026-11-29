@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/superadmin", label: "Ringkasan", exact: true },
   { href: "/superadmin/masjid", label: "Masjid Terdaftar" },
   { href: "/superadmin/infaq", label: "Infaq Aplikasi" },
+  { href: "/superadmin/mayar", label: "Pembayaran Mayar" },
   { href: "/superadmin/pengaturan", label: "Pengaturan Platform" },
 ];
 

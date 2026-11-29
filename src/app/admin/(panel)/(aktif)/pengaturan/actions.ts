@@ -11,6 +11,11 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { countCategoryUsage, getMosqueById } from "@/lib/queries";
+import {
+  applyMayarSettings,
+  checkMayarConnection,
+  clearMayarSettings,
+} from "@/lib/mayar-settings";
 import { PRAYER_KEYS, PRAYER_TIMEZONES } from "@/lib/prayer-times";
 import { saveUpload } from "@/lib/upload";
 import {
@@ -115,6 +120,45 @@ export async function saveDonationSettingsAction(
 
   revalidateAll(mosque.slug);
   return { success: "Pengaturan donasi tersimpan." };
+}
+
+// ---------- Pembayaran online (Mayar) ----------
+
+export async function saveMayarSettingsAction(
+  _prev: ActionState,
+  fd: FormData
+): Promise<ActionState> {
+  const session = await requireMosqueSession();
+  const mosque = getMosqueById(session.mosqueId);
+  if (!mosque) return { error: "Masjid tidak ditemukan." };
+
+  const result = await applyMayarSettings(
+    mosque,
+    formOptional(fd, "mayarApiKey")?.trim() ?? null,
+    fd.get("mayarEnabled") === "on"
+  );
+  if (result?.success) revalidateAll(mosque.slug);
+  return result;
+}
+
+export async function testMayarConnectionAction(): Promise<ActionState> {
+  const session = await requireMosqueSession();
+  const mosque = getMosqueById(session.mosqueId);
+  if (!mosque) return { error: "Masjid tidak ditemukan." };
+
+  const result = await checkMayarConnection(mosque);
+  if (result?.success) revalidatePath("/admin/pengaturan");
+  return result;
+}
+
+export async function disconnectMayarAction(fd: FormData) {
+  const session = await requireMosqueSession();
+  const mosque = getMosqueById(session.mosqueId);
+  if (!mosque) return;
+  if (formString(fd, "confirm") !== "1") return;
+
+  clearMayarSettings(mosque);
+  revalidateAll(mosque.slug);
 }
 
 // ---------- Jadwal sholat ----------

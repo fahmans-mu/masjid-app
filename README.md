@@ -8,10 +8,12 @@ Platform web untuk mengelola keuangan masjid secara transparan. Banyak masjid bi
 - **Program donasi rutin** — donasi bulanan (operasional, beasiswa, dll.)
 - **Tabungan Qurban** — pendaftaran peserta (kambing / sapi 1/7), pencatatan setoran cicilan, progres tabungan tampil di halaman publik
 - **Pencatatan donasi** — input manual oleh pengurus, atau jamaah konfirmasi sendiri (upload bukti transfer) lalu diverifikasi pengurus
+- **Pembayaran online (Mayar)** — donasi campaign bisa dibayar langsung via QRIS/VA/e-wallet; tercatat otomatis setelah pembayaran terkonfirmasi
 - **Pencatatan pengeluaran** — dengan bukti nota dan kategori
 - **Laporan keuangan bulanan** — dibuat dari rekap otomatis, dipublikasikan sebagai bentuk pertanggungjawaban
 - **Halaman publik** — jamaah bisa melihat program, tabungan qurban, buku kas, dan laporan yang sudah dipublikasikan
 - **Jadwal sholat realtime** — widget di beranda publik dengan hitung mundur ke adzan berikutnya; koordinat masjid, zona waktu, metode (Kemenag/MWL), dan koreksi menit diatur di Pengaturan
+- **Arah kiblat** — kompas penunjuk kiblat di beranda publik, dihitung dari koordinat masjid; mengikuti sensor kompas perangkat bila tersedia, dengan mode statis dan opsi memakai lokasi pengguna
 - **Export CSV** — data donasi, pengeluaran, dan laporan bisa diunduh
 
 **Fitur platform (super-admin):**
@@ -129,7 +131,7 @@ Uang qurban dicatat terpisah dari kas operasional — hanya tercatat di tabungan
 
 - Setiap masjid baru mendapat **uji coba gratis** (bawaan: 30 hari, bisa diubah super-admin)
 - Setelah itu, masa aktif diperpanjang dengan **Infaq Aplikasi** sukarela — paket **1, 6, atau 12 bulan** (nominal disetel super-admin di **Pengaturan Platform**)
-- Cara perpanjang: pengurus buka menu **Infaq Aplikasi** di panel → transfer ke rekening infaq → unggah bukti → super-admin verifikasi → masa aktif otomatis ditambah
+- Cara perpanjang: pengurus buka menu **Infaq Aplikasi** di panel → pilih paket → **Bayar Online (QRIS/VA)** bila Mayar platform aktif, atau transfer manual lalu unggah bukti → super-admin verifikasi → masa aktif otomatis ditambah
 - Bila masa aktif habis: **panel pengurus terkunci sementara** (muncul layar "Masa aktif panel berakhir" + tombol kirim infaq), tetapi **halaman publik masjid tetap tayang** untuk jamaah dan datanya utuh
 - Super-admin juga bisa memperpanjang manual atau menjadikan masjid **tanpa batas** dari `/superadmin/masjid`
 
@@ -144,6 +146,7 @@ Buka `/superadmin` (login dengan akun super-admin):
 | Ringkasan | Statistik platform: jumlah masjid, masa aktif, infaq menunggu verifikasi |
 | Masjid Terdaftar | Cari masjid, perpanjang masa aktif manual, aktif/nonaktifkan masjid |
 | Infaq Aplikasi | Verifikasi / tolak konfirmasi infaq dari pengurus |
+| Pembayaran Mayar | Sambungkan akun Mayar **platform** (untuk langganan/infaq aplikasi) dan akun Mayar **tiap masjid** (untuk donasi campaign) |
 | Pengaturan Platform | Nominal infaq bulanan, masa uji coba, rekening infaq, kontak |
 
 ---
@@ -206,6 +209,16 @@ Buka `http://IP-VPS:3200`.
 > **Jangan hapus folder `data/` di VPS** — itu isi database dan bukti upload. Backup = salin folder `data/`.
 > Setelah update kode, jalankan `npm run db:push` bila ada perubahan skema.
 
+### Deploy otomatis dari GitHub (ringkas)
+
+Workflow `.github/workflows/deploy.yml` hanya membuka SSH ke VPS lalu menjalankan `~/masjid-deploy.sh --manual` (koneksi SSH dibatasi *forced command* di server). Skrip di server itulah yang menarik `origin/main`, build ke `.next-staging`, menukar folder, restart, dan rollback bila gagal.
+
+Artinya:
+
+- Push ke `main` (atau tombol **Actions → Deploy ke VPS → Run workflow**) = deploy. Tidak ada perintah build manual.
+- **Perubahan skema database tetap perlu satu langkah sadar** di server: `cd /opt/masjid-amanah && npm run db:push`, baru deploy. Ini sengaja, agar database tidak berubah tanpa keputusan.
+- Alternatif manual lengkap (jarang dipakai): `bash deploy/update.sh main` — script ini sudah mem-backup database sebelum `db:push`.
+
 **Penting saat sudah online:**
 
 - Jika sudah memakai **HTTPS** (misalnya lewat Nginx/Caddy + domain), ubah `COOKIE_SECURE=true` di `.env` agar cookie login hanya dikirim melalui koneksi aman.
@@ -215,7 +228,84 @@ Buka `http://IP-VPS:3200`.
 
 ---
 
-## 7. Referensi perintah
+## 7. Pembayaran Online (Mayar)
+
+Ada **dua jenis akun Mayar** yang terpisah:
+
+| Akun | Dipakai untuk | Diatur di |
+|---|---|---|
+| **Mayar Platform** (satu akun milik pengelola aplikasi) | Pembayaran **langganan / Infaq Aplikasi** oleh pengurus | `/superadmin/mayar` → kartu *Mayar Platform* |
+| **Mayar per masjid** (akun tiap masjid) | **Donasi campaign** dari jamaah, uang masuk ke rekening masjid | `/superadmin/mayar` (pilih masjid) atau panel pengurus → **Pengaturan** |
+
+### 7.1. Mayar Platform — langganan masjid-app
+
+1. Buat **API Key** platform (akses **Read & Write**) di <https://web.mayar.id/api-keys>.
+2. Buka `/superadmin/mayar` → kartu **Mayar Platform — Infaq Aplikasi** → tempel API Key → centang *Aktifkan pembayaran langganan online* → **Simpan & Hubungkan**.
+3. Salin **URL Webhook Platform** (`/api/mayar/platform/webhook?token=...`), daftarkan di dashboard Mayar → **Integrasi → Webhook**, lalu klik **Test URL** sampai `SUCCESS`.
+4. Pengurus membuka **Infaq Aplikasi** di panel → pilih paket 1/6/12 bulan → **Bayar Online (QRIS / VA)** → dibayar lewat Mayar.
+5. Setelah Mayar mengirim `payment.received`, server memverifikasi ulang ke API Mayar, mencatat infaq berstatus *terverifikasi* (metode **Pembayaran Online**), lalu **memperpanjang masa aktif** otomatis. Konfirmasi transfer manual + unggah bukti tetap tersedia sebagai cadangan.
+
+### 7.2. Mayar per masjid — donasi campaign
+
+Halaman campaign bisa menampilkan tombol **Donasi Online** agar jamaah membayar langsung lewat [Mayar](https://mayar.id) (QRIS, virtual account, e-wallet). Donasi tercatat **otomatis sebagai terverifikasi** setelah pembayaran dikonfirmasi.
+
+1. Buat **API Key** masjid (akses **Read & Write**).
+2. Hubungkan lewat salah satu jalur (hasilnya sama):
+   - **Pengurus:** panel masjid → **Pengaturan → Pembayaran Online (Mayar)**.
+   - **Super-admin:** `/superadmin/mayar` → bagian *Akun Mayar per Masjid* → pilih masjid → isi API Key.
+3. Centang *Aktifkan donasi online*, klik **Simpan & Hubungkan**. API Key diverifikasi ke Mayar sebelum disimpan (tidak pernah ditampilkan utuh lagi).
+4. Salin **URL Webhook** yang muncul, daftarkan di dashboard Mayar masjid tersebut → **Integrasi → Webhook**, lalu **Test URL** sampai `SUCCESS`.
+
+**Cara kerjanya:**
+
+- Donatur mengisi nominal di halaman campaign → server membuat *payment request* di Mayar (`POST /hl/v2/payments/create`) dan menyimpan tagihan di tabel `mayar_payments`.
+- Setelah membayar, Mayar memanggil webhook `payment.received`. Server memeriksa token rahasia di URL, lalu **memverifikasi ulang** status pembayaran ke API Mayar sebelum mencatat donasi (request palsu tidak bisa mengklaim pembayaran).
+- Donasi disimpan dengan metode **Pembayaran Online**, status *terverifikasi*, dan otomatis muncul di laporan. Webhook yang terkirim berulang tidak menggandakan donasi.
+
+**Catatan:**
+
+- URL webhook memuat token rahasia (`?token=...`) — jangan dibagikan. Tombol **Putuskan Koneksi** menghapus API Key dan token.
+- Bila server berada di balik proxy, pastikan header `X-Forwarded-Host`/`X-Forwarded-Proto` diteruskan (Caddy/Nginx default sudah). Bisa juga set `APP_URL=https://masjid-app.my.id` di `.env` agar URL webhook & redirect pasti benar.
+- Untuk uji coba tanpa uang sungguhan, gunakan akun sandbox Mayar dan set `MAYAR_API_BASE=https://api.mayar.club/hl/v2` (default produksi: `https://api.mayar.id/hl/v2`).
+
+---
+
+## 8. APK Android (TWA)
+
+Selain dibuka lewat peramban, aplikasi ini bisa dipasang sebagai aplikasi Android. Proyeknya ada di folder `android/` dan memakai pola **Trusted Web Activity (TWA)**: APK membuka situs **https://masjid-app.my.id** layar penuh memakai Chrome, sehingga server tetap harus online.
+
+**Sekali saja: pastikan situs sudah menyajikan berkas PWA**
+
+- `https://masjid-app.my.id/manifest.webmanifest` (dibuat otomatis dari `src/app/manifest.ts`)
+- `https://masjid-app.my.id/.well-known/assetlinks.json` (berisi `package_name` = `id.masjidamanah.app` dan sidik jari sertifikat penandatangan APK)
+
+Kalau `assetlinks.json` belum ada atau sidik jarinya tidak cocok, aplikasi tetap terbuka tetapi memakai bilah alamat peramban (belum layar penuh).
+
+**Build APK / AAB**
+
+Butuh JDK 17+ dan Android SDK (platform 34, build-tools 34.0.0).
+
+```bash
+cd android
+export ANDROID_HOME=/path/ke/android-sdk
+export KEYSTORE_PATH=$PWD/keystore/masjidamanah-release.jks
+export KEYSTORE_PASSWORD=...
+export KEY_PASSWORD=...
+export KEY_ALIAS=masjidamanah
+
+gradle assembleRelease   # APK -> app/build/outputs/apk/release/app-release.apk
+gradle bundleRelease     # AAB -> app/build/outputs/bundle/release/app-release.aab
+```
+
+**Naikkan versi** setiap rilis baru: ubah `versionCode` dan `versionName` di `android/app/build.gradle`.
+
+**Ganti alamat awal aplikasi** (misalnya langsung ke satu masjid): ubah `start_url`/`scope` di `src/app/manifest.ts` dan `android.support.customtabs.trusted.DEFAULT_URL` di `android/app/src/main/AndroidManifest.xml`.
+
+**Penting soal keystore:** file `android/keystore/*.jks` sengaja tidak masuk git. Simpan cadangannya di tempat aman — tanpa keystore yang sama, aplikasi tidak bisa di-update di Play Store. Jika memakai keystore baru, perbarui `sha256_cert_fingerprints` di `public/.well-known/assetlinks.json`, deploy ulang, lalu build ulang APK.
+
+---
+
+## 9. Referensi perintah
 
 | Perintah | Fungsi |
 |---|---|
@@ -229,7 +319,7 @@ Buka `http://IP-VPS:3200`.
 | `npm run db:studio` | Buka browser GUI untuk melihat isi database |
 | `npm run lint` | Periksa kualitas kode |
 
-## 8. Struktur singkat
+## 10. Struktur singkat
 
 ```
 src/

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ExternalLink, Gift } from "lucide-react";
+import { CreditCard, ExternalLink, Gift } from "lucide-react";
+import { Alert } from "@/components/Alert";
 import { Badge } from "@/components/Badge";
 import { AppInfaqForm } from "@/components/AppInfaqForm";
+import { InfaqMayarPayForm } from "@/components/InfaqMayarPayForm";
 import { CopyButton } from "@/components/CopyButton";
 import { requireMosqueSession } from "@/lib/auth";
 import {
@@ -32,7 +34,12 @@ function daysLeftText(activeUntil: Date | null): { text: string; tone: "ok" | "w
   return { text: `${days} hari lagi`, tone: "ok" };
 }
 
-export default async function AdminInfaqPage() {
+export default async function AdminInfaqPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ bayar?: string }>;
+}) {
+  const sp = await searchParams;
   const session = await requireMosqueSession();
   const mosque = getMosqueById(session.mosqueId);
   if (!mosque) return null;
@@ -42,6 +49,7 @@ export default async function AdminInfaqPage() {
   const history = listAppInfaqsForMosque(mosque.id);
   const expired = !mosque.isDemo && isMosqueExpired(mosque);
   const status = daysLeftText(mosque.activeUntil);
+  const onlineOn = Boolean(platform?.mayarEnabled && platform.mayarApiKey);
 
   return (
     <div>
@@ -59,6 +67,16 @@ export default async function AdminInfaqPage() {
             Panel terkunci sementara. Kirim konfirmasi infaq di bawah — setelah
             diverifikasi, panel aktif kembali dengan seluruh data utuh.
           </p>
+        </div>
+      )}
+
+      {sp.bayar === "selesai" && (
+        <div className="mb-5">
+          <Alert kind="success">
+            Terima kasih. Pembayaran sedang diproses Mayar — masa aktif otomatis
+            ditambahkan setelah pembayaran terkonfirmasi (biasanya kurang dari 1
+            menit). Muat ulang halaman ini untuk melihat status terbaru.
+          </Alert>
         </div>
       )}
 
@@ -98,12 +116,29 @@ export default async function AdminInfaqPage() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
-        {/* Form konfirmasi */}
-        <div className="lg:col-span-3">
+        {/* Pembayaran */}
+        <div className="space-y-6 lg:col-span-3">
+          {onlineOn && !mosque.isDemo && (
+            <div className="rounded-2xl border border-emerald-200 bg-white p-6">
+              <h2 className="flex flex-wrap items-center gap-2 font-bold text-slate-900">
+                <CreditCard className="h-5 w-5 text-emerald-600" />
+                Bayar Online
+                <Badge kind="aktif">QRIS / Virtual Account</Badge>
+              </h2>
+              <p className="mb-5 mt-1 text-sm text-slate-500">
+                Bayar langsung dari aplikasi. Masa aktif bertambah otomatis
+                setelah pembayaran terkonfirmasi — tanpa perlu unggah bukti.
+              </p>
+              <InfaqMayarPayForm monthlyAmount={monthlyAmount} />
+            </div>
+          )}
+
           <div className="rounded-2xl border border-slate-200 bg-white p-6">
             <h2 className="flex items-center gap-2 font-bold text-slate-900">
               <Gift className="h-5 w-5 text-emerald-600" />
-              Konfirmasi Pembayaran Infaq
+              {onlineOn && !mosque.isDemo
+                ? "Konfirmasi Transfer Manual"
+                : "Konfirmasi Pembayaran Infaq"}
             </h2>
             <p className="mb-5 mt-1 text-sm text-slate-500">
               Transfer ke rekening infaq, lalu unggah bukti transfer di sini.
