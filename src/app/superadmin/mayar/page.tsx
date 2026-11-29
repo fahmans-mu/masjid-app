@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronDown, ExternalLink, Search } from "lucide-react";
+import { ChevronDown, ExternalLink, Search, Wallet } from "lucide-react";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge } from "@/components/Badge";
 import { CopyButton } from "@/components/CopyButton";
@@ -8,12 +8,19 @@ import { DeleteButton } from "@/components/DeleteButton";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getAppBaseUrl } from "@/lib/app-url";
 import { formatDateTimeID } from "@/lib/format";
-import { listMosquesForAdmin } from "@/lib/queries";
-import { maskApiKey, mayarWebhookUrl } from "@/lib/mayar-settings";
+import { getPlatformSettings, listMosquesForAdmin } from "@/lib/queries";
+import {
+  maskApiKey,
+  mayarPlatformWebhookUrl,
+  mayarWebhookUrl,
+} from "@/lib/mayar-settings";
 import {
   disconnectMosqueMayarAction,
+  disconnectPlatformMayarAction,
   saveMosqueMayarAction,
+  savePlatformMayarAction,
   testMosqueMayarAction,
+  testPlatformMayarAction,
 } from "./actions";
 
 export const metadata: Metadata = { title: "Pembayaran Online (Mayar)" };
@@ -36,16 +43,141 @@ export default async function SuperadminMayarPage({
   const sp = await searchParams;
   const q = sp.q?.trim() || undefined;
   const mosques = listMosquesForAdmin(q);
+  const platform = getPlatformSettings();
   const appUrl = await getAppBaseUrl();
   const connected = mosques.filter((m) => m.mayarEnabled && m.mayarApiKey).length;
+
+  const platformOn = Boolean(platform?.mayarEnabled && platform.mayarApiKey);
+  const platformMasked = maskApiKey(platform?.mayarApiKey ?? null);
+  const platformWebhook = mayarPlatformWebhookUrl(
+    appUrl,
+    platform?.mayarWebhookToken ?? null
+  );
 
   return (
     <div>
       <div className="mb-6">
         <h1 className="text-xl font-bold text-slate-900">Pembayaran Online (Mayar)</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Hubungkan akun Mayar untuk masjid mana pun. Pengurus masjid juga bisa
-          mengubah pengaturan ini sendiri dari panel mereka.
+          Satu akun Mayar milik platform untuk pembayaran infaq aplikasi
+          (langganan), plus akun Mayar per masjid untuk donasi campaign.
+        </p>
+      </div>
+
+      {/* Akun Mayar platform */}
+      <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 font-bold text-slate-900">
+              <Wallet className="h-5 w-5 text-emerald-600" />
+              Mayar Platform — Infaq Aplikasi
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Dipakai pengurus untuk membayar langganan masjid-app lewat QRIS/VA di
+              menu <span className="font-semibold">Infaq Aplikasi</span>. Setelah
+              pembayaran terkonfirmasi, masa aktif masjid otomatis diperpanjang.
+            </p>
+          </div>
+          <Badge kind={platformOn ? "aktif" : "selesai"}>
+            {platformOn ? "Aktif" : "Belum aktif"}
+          </Badge>
+        </div>
+
+        <ActionForm action={savePlatformMayarAction} className="mt-5 space-y-4">
+          <div>
+            <label htmlFor="pm-key" className={labelCls}>
+              API Key Mayar platform
+            </label>
+            <input
+              id="pm-key"
+              name="mayarApiKey"
+              type="password"
+              autoComplete="off"
+              placeholder={
+                platform?.mayarApiKey
+                  ? "Kosongkan bila tidak ingin mengganti API Key"
+                  : "Tempel API Key dari web.mayar.id/api-keys"
+              }
+              className={inputCls}
+            />
+            <p className="mt-2 text-xs text-slate-400">
+              {platformMasked ? (
+                <>
+                  Tersimpan: <span className="font-mono">{platformMasked}</span> —{" "}
+                </>
+              ) : null}
+              Buat API Key dengan akses{" "}
+              <span className="font-semibold">Read &amp; Write</span> di dashboard
+              Mayar. Key diverifikasi sebelum disimpan dan tidak ditampilkan utuh
+              lagi.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 px-4 py-3">
+              <input
+                type="checkbox"
+                name="mayarEnabled"
+                defaultChecked={platform?.mayarEnabled ?? false}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span className="text-sm">
+                <span className="font-medium text-slate-700">
+                  Aktifkan pembayaran langganan online
+                </span>
+                <span className="mt-0.5 block text-xs text-slate-400">
+                  Tombol bayar online muncul di menu Infaq Aplikasi pengurus.
+                </span>
+              </span>
+            </label>
+            <SubmitButton pendingText="Memverifikasi...">
+              Simpan &amp; Hubungkan
+            </SubmitButton>
+          </div>
+        </ActionForm>
+
+        {platformWebhook && (
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              URL Webhook Platform
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <code className="break-all rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700">
+                {platformWebhook}
+              </code>
+              <CopyButton text={platformWebhook} />
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              Daftarkan URL ini di dashboard Mayar platform → Integrasi → Webhook,
+              lalu klik <span className="font-semibold">Test URL</span>. Token di
+              URL bersifat rahasia.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <ActionForm action={testPlatformMayarAction}>
+                <SubmitButton variant="secondary" pendingText="Menguji koneksi...">
+                  Tes Koneksi Mayar
+                </SubmitButton>
+              </ActionForm>
+              <DeleteButton
+                action={disconnectPlatformMayarAction}
+                fields={{ confirm: 1 }}
+                label="Putuskan Koneksi"
+                confirmText="Putuskan koneksi Mayar platform? API Key dan URL webhook akan dihapus, sehingga pembayaran langganan online berhenti."
+              />
+              {platform?.mayarConnectedAt && (
+                <span className="text-xs text-slate-400">
+                  Terakhir terhubung {formatDateTimeID(platform.mayarConnectedAt)}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <div className="mb-5">
+        <h2 className="font-bold text-slate-900">Akun Mayar per Masjid</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Untuk donasi campaign masing-masing masjid. Pengurus juga bisa mengubah
+          pengaturan ini sendiri dari panel mereka.
         </p>
         <p className="mt-2 text-xs font-medium text-slate-500">
           {connected} dari {mosques.length} masjid aktif menerima donasi online.

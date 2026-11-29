@@ -20,6 +20,11 @@ export const platformSettings = sqliteTable("platform_settings", {
   contactPhone: text("contact_phone"),
   contactEmail: text("contact_email"),
   infaqNote: text("infaq_note"),
+  // Akun Mayar milik platform, dipakai untuk pembayaran infaq aplikasi (langganan)
+  mayarApiKey: text("mayar_api_key"),
+  mayarEnabled: integer("mayar_enabled", { mode: "boolean" }).default(false),
+  mayarWebhookToken: text("mayar_webhook_token"),
+  mayarConnectedAt: integer("mayar_connected_at", { mode: "timestamp" }),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
 });
 
@@ -72,7 +77,7 @@ export const appInfaqs = sqliteTable(
     monthlyAmount: integer("monthly_amount").notNull(), // snapshot nominal saat itu
     amount: integer("amount").notNull(), // total transfer
     senderName: text("sender_name"),
-    method: text("method", { enum: ["transfer", "qris", "cash", "other"] })
+    method: text("method", { enum: ["transfer", "qris", "cash", "other", "online"] })
       .notNull()
       .default("transfer"),
     note: text("note"),
@@ -87,6 +92,38 @@ export const appInfaqs = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
   },
   (t) => [index("app_infaqs_mosque_idx").on(t.mosqueId)]
+);
+
+// Tagihan Mayar untuk infaq aplikasi / langganan (akun Mayar platform)
+export const appInfaqPayments = sqliteTable(
+  "app_infaq_payments",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    mosqueId: integer("mosque_id")
+      .notNull()
+      .references(() => mosques.id, { onDelete: "cascade" }),
+    invoiceId: text("invoice_id").notNull().unique(),
+    transactionId: text("transaction_id"),
+    link: text("link").notNull(),
+    months: integer("months").notNull(),
+    monthlyAmount: integer("monthly_amount").notNull(),
+    amount: integer("amount").notNull(),
+    payerName: text("payer_name"),
+    payerEmail: text("payer_email"),
+    payerPhone: text("payer_phone"),
+    status: text("status", { enum: ["pending", "paid", "expired"] })
+      .notNull()
+      .default("pending"),
+    appInfaqId: integer("app_infaq_id").references(() => appInfaqs.id, {
+      onDelete: "set null",
+    }),
+    paidAt: integer("paid_at", { mode: "timestamp" }),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("app_infaq_payments_mosque_idx").on(t.mosqueId),
+    index("app_infaq_payments_tx_idx").on(t.transactionId),
+  ]
 );
 
 // ---------- Akun pengguna ----------
@@ -328,6 +365,7 @@ export const qurbanDeposits = sqliteTable(
 export type PlatformSettings = typeof platformSettings.$inferSelect;
 export type Mosque = typeof mosques.$inferSelect;
 export type AppInfaq = typeof appInfaqs.$inferSelect;
+export type AppInfaqPayment = typeof appInfaqPayments.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Program = typeof programs.$inferSelect;
 export type Category = typeof categories.$inferSelect;

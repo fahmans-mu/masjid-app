@@ -64,7 +64,7 @@ echo "==> Verifikasi"
 sleep 3
 LOCAL_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3200/ || true)
 echo "  lokal :3200/ -> $LOCAL_CODE"
-for path in /manifest.webmanifest /.well-known/assetlinks.json /api/mayar/webhook/demo; do
+for path in /manifest.webmanifest /.well-known/assetlinks.json /api/mayar/webhook/demo /api/mayar/platform/webhook; do
   code=$(curl -s -o /dev/null -w "%{http_code}" "$DOMAIN$path" || true)
   echo "  $path -> $code"
 done
@@ -72,4 +72,4 @@ done
 echo
 echo "Selesai. Harapan status:"
 echo "  / dan /manifest.webmanifest dan /.well-known/assetlinks.json = 200"
-echo "  /api/mayar/webhook/demo = 401 (rute baru ada; tanpa token memang ditolak)"
+echo "  /api/mayar/webhook/demo dan /api/mayar/platform/webhook = 401 (rute baru ada; tanpa token memang ditolak)"

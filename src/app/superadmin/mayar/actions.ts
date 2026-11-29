@@ -2,12 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuper } from "@/lib/auth";
-import { getMosqueById } from "@/lib/queries";
+import { getMosqueById, getPlatformSettings } from "@/lib/queries";
 import { formInt, formOptional, formString, type ActionState } from "@/lib/action-utils";
 import {
   applyMayarSettings,
+  applyPlatformMayarSettings,
   checkMayarConnection,
+  checkPlatformMayarConnection,
   clearMayarSettings,
+  clearPlatformMayarSettings,
 } from "@/lib/mayar-settings";
 
 function revalidateMosque(slug: string) {
@@ -15,6 +18,45 @@ function revalidateMosque(slug: string) {
   revalidatePath("/admin/pengaturan");
   revalidatePath(`/m/${slug}`, "layout");
 }
+
+// ---------- Akun Mayar platform (langganan / infaq aplikasi) ----------
+
+function revalidatePlatform() {
+  revalidatePath("/superadmin/mayar");
+  revalidatePath("/superadmin/infaq");
+  revalidatePath("/admin/infaq");
+  revalidatePath("/infaq");
+}
+
+export async function savePlatformMayarAction(
+  _prev: ActionState,
+  fd: FormData
+): Promise<ActionState> {
+  await requireSuper();
+  const result = await applyPlatformMayarSettings(
+    getPlatformSettings(),
+    formOptional(fd, "mayarApiKey")?.trim() ?? null,
+    fd.get("mayarEnabled") === "on"
+  );
+  if (result?.success) revalidatePlatform();
+  return result;
+}
+
+export async function testPlatformMayarAction(): Promise<ActionState> {
+  await requireSuper();
+  const result = await checkPlatformMayarConnection(getPlatformSettings());
+  if (result?.success) revalidatePlatform();
+  return result;
+}
+
+export async function disconnectPlatformMayarAction(fd: FormData) {
+  await requireSuper();
+  if (formString(fd, "confirm") !== "1") return;
+  clearPlatformMayarSettings();
+  revalidatePlatform();
+}
+
+// ---------- Akun Mayar per masjid (donasi campaign) ----------
 
 export async function saveMosqueMayarAction(
   _prev: ActionState,

@@ -131,7 +131,7 @@ Uang qurban dicatat terpisah dari kas operasional — hanya tercatat di tabungan
 
 - Setiap masjid baru mendapat **uji coba gratis** (bawaan: 30 hari, bisa diubah super-admin)
 - Setelah itu, masa aktif diperpanjang dengan **Infaq Aplikasi** sukarela — paket **1, 6, atau 12 bulan** (nominal disetel super-admin di **Pengaturan Platform**)
-- Cara perpanjang: pengurus buka menu **Infaq Aplikasi** di panel → transfer ke rekening infaq → unggah bukti → super-admin verifikasi → masa aktif otomatis ditambah
+- Cara perpanjang: pengurus buka menu **Infaq Aplikasi** di panel → pilih paket → **Bayar Online (QRIS/VA)** bila Mayar platform aktif, atau transfer manual lalu unggah bukti → super-admin verifikasi → masa aktif otomatis ditambah
 - Bila masa aktif habis: **panel pengurus terkunci sementara** (muncul layar "Masa aktif panel berakhir" + tombol kirim infaq), tetapi **halaman publik masjid tetap tayang** untuk jamaah dan datanya utuh
 - Super-admin juga bisa memperpanjang manual atau menjadikan masjid **tanpa batas** dari `/superadmin/masjid`
 
@@ -146,7 +146,7 @@ Buka `/superadmin` (login dengan akun super-admin):
 | Ringkasan | Statistik platform: jumlah masjid, masa aktif, infaq menunggu verifikasi |
 | Masjid Terdaftar | Cari masjid, perpanjang masa aktif manual, aktif/nonaktifkan masjid |
 | Infaq Aplikasi | Verifikasi / tolak konfirmasi infaq dari pengurus |
-| Pembayaran Mayar | Sambungkan / uji / putuskan koneksi Mayar untuk **tiap masjid** tanpa perlu login pengurus |
+| Pembayaran Mayar | Sambungkan akun Mayar **platform** (untuk langganan/infaq aplikasi) dan akun Mayar **tiap masjid** (untuk donasi campaign) |
 | Pengaturan Platform | Nominal infaq bulanan, masa uji coba, rekening infaq, kontak |
 
 ---
@@ -219,16 +219,31 @@ npm ci && npm run build && sudo systemctl restart masjid-amanah
 
 ## 7. Pembayaran Online (Mayar)
 
+Ada **dua jenis akun Mayar** yang terpisah:
+
+| Akun | Dipakai untuk | Diatur di |
+|---|---|---|
+| **Mayar Platform** (satu akun milik pengelola aplikasi) | Pembayaran **langganan / Infaq Aplikasi** oleh pengurus | `/superadmin/mayar` → kartu *Mayar Platform* |
+| **Mayar per masjid** (akun tiap masjid) | **Donasi campaign** dari jamaah, uang masuk ke rekening masjid | `/superadmin/mayar` (pilih masjid) atau panel pengurus → **Pengaturan** |
+
+### 7.1. Mayar Platform — langganan masjid-app
+
+1. Buat **API Key** platform (akses **Read & Write**) di <https://web.mayar.id/api-keys>.
+2. Buka `/superadmin/mayar` → kartu **Mayar Platform — Infaq Aplikasi** → tempel API Key → centang *Aktifkan pembayaran langganan online* → **Simpan & Hubungkan**.
+3. Salin **URL Webhook Platform** (`/api/mayar/platform/webhook?token=...`), daftarkan di dashboard Mayar → **Integrasi → Webhook**, lalu klik **Test URL** sampai `SUCCESS`.
+4. Pengurus membuka **Infaq Aplikasi** di panel → pilih paket 1/6/12 bulan → **Bayar Online (QRIS / VA)** → dibayar lewat Mayar.
+5. Setelah Mayar mengirim `payment.received`, server memverifikasi ulang ke API Mayar, mencatat infaq berstatus *terverifikasi* (metode **Pembayaran Online**), lalu **memperpanjang masa aktif** otomatis. Konfirmasi transfer manual + unggah bukti tetap tersedia sebagai cadangan.
+
+### 7.2. Mayar per masjid — donasi campaign
+
 Halaman campaign bisa menampilkan tombol **Donasi Online** agar jamaah membayar langsung lewat [Mayar](https://mayar.id) (QRIS, virtual account, e-wallet). Donasi tercatat **otomatis sebagai terverifikasi** setelah pembayaran dikonfirmasi.
 
-**Aktifkan (per masjid):**
-
-1. Buat akun Mayar, lalu buat **API Key** dengan akses **Read & Write** di <https://web.mayar.id/api-keys>.
-2. Hubungkan lewat salah satu jalur (hasilnya sama, tersimpan per masjid):
+1. Buat **API Key** masjid (akses **Read & Write**).
+2. Hubungkan lewat salah satu jalur (hasilnya sama):
    - **Pengurus:** panel masjid → **Pengaturan → Pembayaran Online (Mayar)**.
-   - **Super-admin:** `/superadmin/mayar` → pilih masjid → isi API Key. Cocok untuk menyambungkan banyak masjid dari satu tempat tanpa login tiap pengurus.
-3. Tempel API Key, centang *Aktifkan tombol donasi online*, lalu klik **Simpan & Hubungkan**. API Key diverifikasi ke Mayar sebelum disimpan (tidak pernah ditampilkan utuh lagi).
-4. Salin **URL Webhook** yang muncul. Buka dashboard Mayar → **Integrasi → Webhook**, tempel URL tersebut, simpan, lalu klik **Test URL** sampai statusnya `SUCCESS`.
+   - **Super-admin:** `/superadmin/mayar` → bagian *Akun Mayar per Masjid* → pilih masjid → isi API Key.
+3. Centang *Aktifkan donasi online*, klik **Simpan & Hubungkan**. API Key diverifikasi ke Mayar sebelum disimpan (tidak pernah ditampilkan utuh lagi).
+4. Salin **URL Webhook** yang muncul, daftarkan di dashboard Mayar masjid tersebut → **Integrasi → Webhook**, lalu **Test URL** sampai `SUCCESS`.
 
 **Cara kerjanya:**
 
