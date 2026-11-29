@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   index,
   integer,
@@ -22,7 +23,7 @@ export const platformSettings = sqliteTable("platform_settings", {
   infaqNote: text("infaq_note"),
   // Akun Mayar milik platform, dipakai untuk pembayaran infaq aplikasi (langganan)
   mayarApiKey: text("mayar_api_key"),
-  mayarEnabled: integer("mayar_enabled", { mode: "boolean" }).default(false),
+  mayarEnabled: integer("mayar_enabled", { mode: "boolean" }).notNull().default(sql`0`),
   mayarWebhookToken: text("mayar_webhook_token"),
   mayarConnectedAt: integer("mayar_connected_at", { mode: "timestamp" }),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
@@ -54,7 +55,7 @@ export const mosques = sqliteTable("mosques", {
   prayerOffsets: text("prayer_offsets"), // JSON menit per waktu: {fajr,dhuhr,asr,maghrib,isha}
   // Pembayaran online via Mayar (per masjid). API key disimpan di server.
   mayarApiKey: text("mayar_api_key"),
-  mayarEnabled: integer("mayar_enabled", { mode: "boolean" }).notNull().default(false),
+  mayarEnabled: integer("mayar_enabled", { mode: "boolean" }).notNull().default(sql`0`),
   mayarWebhookToken: text("mayar_webhook_token"),
   mayarConnectedAt: integer("mayar_connected_at", { mode: "timestamp" }),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
