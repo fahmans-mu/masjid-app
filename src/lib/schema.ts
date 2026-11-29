@@ -311,3 +311,5 @@ export type ReportBreakdown = {
   donationCount: number;
   expenseCount: number;
 };
+
+// probe: menguji aturan deploy untuk perubahan schema (tanpa perubahan perilaku)
