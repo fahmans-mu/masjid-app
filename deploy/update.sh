@@ -16,6 +16,16 @@ PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DB_PATH="${DATABASE_PATH:-data/masjid.db}"
 cd "$PROJECT_DIR"
 
+# Dipanggil juga oleh GitHub Actions (tanpa terminal), jadi pastikan sudo
+# tidak akan berhenti menunggu password.
+if [ "$(id -u)" -ne 0 ] && ! sudo -n true 2>/dev/null; then
+  echo "Butuh sudo tanpa password untuk me-restart layanan $SERVICE." >&2
+  echo "Tambahkan sekali di VPS:" >&2
+  echo "  echo '$(id -un) ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart $SERVICE, /usr/bin/systemctl stop $SERVICE' | sudo tee /etc/sudoers.d/masjid-deploy" >&2
+  echo "  sudo chmod 440 /etc/sudoers.d/masjid-deploy" >&2
+  exit 1
+fi
+
 echo "==> Ambil kode terbaru: $BRANCH"
 git fetch origin "$BRANCH"
 git checkout "$BRANCH"

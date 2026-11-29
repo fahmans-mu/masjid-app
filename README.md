@@ -208,6 +208,40 @@ npm ci && npm run build && sudo systemctl restart masjid-amanah
 > **Jangan hapus folder `data/` di VPS** — itu isi database dan bukti upload. Backup = salin folder `data/`.
 > Setelah update kode, jalankan `npm run db:push` bila ada perubahan skema.
 
+### Auto-deploy lewat GitHub Actions (set sekali, selamanya)
+
+Setelah ini **tidak perlu bash manual lagi**: setiap push ke branch produksi otomatis deploy, dan tombol **Run workflow** tersedia untuk deploy manual. Alurnya di `.github/workflows/deploy.yml` → SSH ke VPS → `bash deploy/update.sh` (backup DB, `db:push`, build, restart, verifikasi).
+
+**1) Buat SSH key khusus deploy** (di komputer Anda, jangan pakai key utama):
+
+```bash
+ssh-keygen -t ed25519 -C "github-actions-masjid" -f ~/.ssh/masjid_deploy -N ""
+ssh-copy-id -i ~/.ssh/masjid_deploy.pub ubuntu@IP-VPS
+```
+
+**2) Isi secret di GitHub** → repo → *Settings → Secrets and variables → Actions → New repository secret*:
+
+| Nama | Isi |
+|---|---|
+| `VPS_HOST` | IP atau domain VPS |
+| `VPS_USER` | user SSH, mis. `ubuntu` |
+| `VPS_SSH_KEY` | isi **seluruh** file `~/.ssh/masjid_deploy` (private key, termasuk baris `BEGIN`/`END`) |
+| `VPS_PORT` | opsional, default 22 |
+
+Opsional: di tab *Variables* tambahkan `APP_DIR` bila folder proyek bukan `/opt/masjid-amanah`.
+
+**3) Izinkan restart service tanpa password** (sekali, di VPS):
+
+```bash
+echo 'ubuntu ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart masjid-amanah, /usr/bin/systemctl stop masjid-amanah' \
+  | sudo tee /etc/sudoers.d/masjid-deploy
+sudo chmod 440 /etc/sudoers.d/masjid-deploy
+```
+
+> Banyak image Ubuntu sudah memberi `ubuntu` sudo tanpa password — langkah ini hanya jaring pengaman. Kalau SSH memakai `root`, lewati saja.
+
+Setelah ketiga langkah selesai, buka tab **Actions → Deploy ke VPS → Run workflow** untuk uji pertama. Jika hijau, deploy berikutnya berjalan otomatis setiap ada push.
+
 **Penting saat sudah online:**
 
 - Jika sudah memakai **HTTPS** (misalnya lewat Nginx/Caddy + domain), ubah `COOKIE_SECURE=true` di `.env` agar cookie login hanya dikirim melalui koneksi aman.
