@@ -1,5 +1,8 @@
 name: Probe SSH
 on:
+  push:
+    paths:
+      - .github/workflows/probe-ssh.yml
   workflow_dispatch:
 jobs:
   probe:
